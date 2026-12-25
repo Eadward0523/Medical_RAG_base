@@ -17,10 +17,9 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_PATH = ROOT / "data" / "test.jsonl"
 DB_PATH = ROOT / "vector_db"
 COLLECTION_NAME = "jsonl_embeddings"
-EMBEDDING_MODEL = "all-MiniLM-L6-v2"  # must match the model used to build the database
+EMBEDDING_MODEL = "all-MiniLM-L6-v2"
 MODEL_ID = "medicalai/ClinicalGPT-R1-Qwen-7B-EN-preview"
 SEED = 0
-# ClinicalGPT keeps generating unrelated text after closing its answer
 STOP_STRINGS = ["</Final Response>"]
 
 
@@ -57,12 +56,11 @@ def retrieve_sources(data, k):
     embedder = SentenceTransformer(EMBEDDING_MODEL, device="cpu")
 
     # The database also contains the query patient, whose entry includes the correct
-    # diagnosis. Fetch one extra result so k remain after dropping it.
+    # diagnosis.
     distances, ids = retrieve_relevant_resources(data["context"], collection, embedder, k + 1)
     query_id = str(data["qid"])
     hits = [(i, d) for i, d in zip(ids, distances) if i != query_id][:k]
 
-    # collection.get() doesn't keep the ranking, so look records up by ID
     records = collection.get(ids=[i for i, _ in hits])
     by_id = {
         i: (doc, meta)
@@ -93,7 +91,6 @@ def generate(tokenizer, model, prompt, max_new_tokens):
     text = tokenizer.apply_chat_template(
         [{"role": "user", "content": prompt}], tokenize=False, add_generation_prompt=True
     )
-    # The chat template already adds the special tokens
     inputs = tokenizer([text], return_tensors="pt", add_special_tokens=False).to(model.device)
     set_seed(SEED)
     with torch.inference_mode():
