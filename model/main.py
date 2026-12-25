@@ -9,18 +9,17 @@ import chromadb
 import pandas as pd
 import torch
 from sentence_transformers import SentenceTransformer
-from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig, set_seed
+from transformers import set_seed
 
 from embedding import retrieve_relevant_resources
+from model import choose_model_config, load_model
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_PATH = ROOT / "data" / "test.jsonl"
 DB_PATH = ROOT / "vector_db"
 COLLECTION_NAME = "jsonl_embeddings"
 EMBEDDING_MODEL = "all-MiniLM-L6-v2"
-MODEL_ID = "medicalai/ClinicalGPT-R1-Qwen-7B-EN-preview"
 SEED = 0
-STOP_STRINGS = ["</Final Response>"]
 
 
 def build_prompt(data):
@@ -72,21 +71,6 @@ def retrieve_sources(data, k):
     ]
 
 
-def load_clinical_gpt():
-    """Load ClinicalGPT with the settings used in `test`."""
-    bnb_config = BitsAndBytesConfig(
-        load_in_4bit=True,
-        bnb_4bit_quant_type="nf4",
-        bnb_4bit_use_double_quant=True,
-        bnb_4bit_compute_dtype=torch.bfloat16,
-    )
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
-    model = AutoModelForCausalLM.from_pretrained(
-        MODEL_ID, device_map="auto", quantization_config=bnb_config, use_kernels=False
-    )
-    return tokenizer, model
-
-
 def generate(tokenizer, model, prompt, max_new_tokens):
     text = tokenizer.apply_chat_template(
         [{"role": "user", "content": prompt}], tokenize=False, add_generation_prompt=True
@@ -99,8 +83,6 @@ def generate(tokenizer, model, prompt, max_new_tokens):
             max_new_tokens=max_new_tokens,
             temperature=0.7,
             do_sample=True,
-            stop_strings=STOP_STRINGS,
-            tokenizer=tokenizer,
         )
     new_tokens = output[0, inputs["input_ids"].shape[1]:]
     answer = tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
@@ -132,7 +114,8 @@ def main():
 
     sources = retrieve_sources(data, args.k)
 
-    tokenizer, model = load_clinical_gpt()
+    model_id, use_quantization = choose_model_config()
+    tokenizer, model = load_model(model_id, use_quantization)
     baseline_answer, baseline_seconds = timed_generate(tokenizer, model, prompt, args.max_new_tokens)
     rag_answer, rag_seconds = timed_generate(
         tokenizer, model, build_rag_prompt(prompt, sources), args.max_new_tokens
@@ -143,8 +126,8 @@ def main():
         "RETRIEVED SOURCES (lower distance = more similar)",
         "\n".join(f"{s['id']}  distance {s['distance']:.3f}  {s['diagnosis']}" for s in sources),
     )
-    print_section(f"SYSTEM 1: {MODEL_ID}, no retrieval ({baseline_seconds:.0f}s)", baseline_answer)
-    print_section(f"SYSTEM 2: {MODEL_ID} + {len(sources)} sources ({rag_seconds:.0f}s)", rag_answer)
+    print_section(f"SYSTEM 1: {model_id}, no retrieval ({baseline_seconds:.0f}s)", baseline_answer)
+    print_section(f"SYSTEM 2: {model_id} + {len(sources)} sources ({rag_seconds:.0f}s)", rag_answer)
     print_section("RECORDED DIAGNOSIS", data["diagnosis"])
 
 
