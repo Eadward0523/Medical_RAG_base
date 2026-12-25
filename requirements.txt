@@ -1,12 +1,17 @@
 # dependencies for the project
 numpy
+scipy
+scikit-learn
+torch
+torchvision
+torchaudio
 pandas
 tqdm
 transformers
 sentence-transformers
 accelerate
 bitsandbytes
-flash-attn
+# flash-attn
 nltk
 datasets
 fire
@@ -15,6 +20,8 @@ pathlib
 sentencepiece
 requests
 chromadb
+tqdm
+bitsandbytes~=0.46.1
 
 
 

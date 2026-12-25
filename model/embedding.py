@@ -27,15 +27,17 @@ def embed_jsonl(jsonl_path, db_path, text_field="text",
     """
     # Load the dataset
     medical_df = load_jsonl_to_dataframe()
-    if medical_df is not None:
-        print(f"Dataset contains {len(medical_df)} rows and {len(medical_df.columns)} columns")
-        print("\nFirst few rows:")
-        print(medical_df.head())
-        
-        print("\nColumn information:")
-        for col in medical_df.columns:
-            print(f"- {col}") 
-    
+    if medical_df is None:
+        raise RuntimeError("Could not load the dataset; see the error printed above.")
+
+    print(f"Dataset contains {len(medical_df)} rows and {len(medical_df.columns)} columns")
+    print("\nFirst few rows:")
+    print(medical_df.head())
+
+    print("\nColumn information:")
+    for col in medical_df.columns:
+        print(f"- {col}")
+
     embedding_function = embedding_functions.SentenceTransformerEmbeddingFunction(
         model_name=embedding_model_name,
     )
@@ -43,7 +45,7 @@ def embed_jsonl(jsonl_path, db_path, text_field="text",
     client = chromadb.PersistentClient(path=db_path)
     collection = client.get_or_create_collection(
         name="jsonl_embeddings",
-        embedding_function=embedding_function
+        embedding_function=embedding_function  # pyright: ignore[reportArgumentType]
     )
 
     batch_size = 10
@@ -182,11 +184,11 @@ if __name__ == "__main__":
     model = SentenceTransformer('all-MiniLM-L6-v2')
     
     # Example query
-    query = "autism"
+    query = "Retinal diseases"
     print_top_results_and_scores(query, collection, model, k=5)
     
-    '''# Query the database
-    results = collection.query(
+    # Query the database
+    '''results = collection.query(
         query_texts=["sample query"],
         n_results=5
     )
